@@ -1200,18 +1200,15 @@ object Iterator extends IterableFactory[Iterator] {
    *  @param from the initial iterator to concatenate, or `null` if starting empty
    */
   private final class ConcatIterator[+A](val from: (Iterator[A @uncheckedVariance]^) | Null) extends AbstractIterator[A] {
-    @annotation.stableNull
     private var current: Iterator[A]^{from} | Null = from
-    @annotation.stableNull
     private var tail: ConcatIteratorCell[A @uncheckedVariance] | Null = null
-    @annotation.stableNull
     private var last: ConcatIteratorCell[A @uncheckedVariance] | Null = null
     private var currentHasNextChecked = false
 
     def hasNext =
       if (currentHasNextChecked) true
       else if (current == null) false
-      else if (current.hasNext) {
+      else if (current.nn.hasNext) {
         currentHasNextChecked = true
         true
       }
@@ -1239,12 +1236,12 @@ object Iterator extends IterableFactory[Iterator] {
             false
           }
           else {
-            current = tail.headIterator
+            current = tail.nn.headIterator
             if (last eq tail) last = last.nn.tail
-            tail = tail.tail
+            tail = tail.nn.tail
             merge()
             if (currentHasNextChecked) true
-            else if (current != null && current.hasNext) {
+            else if (current != null && current.nn.hasNext) {
               currentHasNextChecked = true
               true
             } else advance()

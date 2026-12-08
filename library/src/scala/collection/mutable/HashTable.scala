@@ -60,7 +60,6 @@ private[collection] trait HashTable[A, B, Entry <: HashEntry[A, Entry]] extends 
   protected[collection] var threshold: Int = initialThreshold(_loadFactor)
 
   /** The array keeping track of the number of elements in 32 element blocks. */
-  @annotation.stableNull
   protected var sizemap: Array[Int] | Null = null
 
   protected var seedvalue: Int = tableSizeSeed
@@ -322,16 +321,16 @@ private[collection] trait HashTable[A, B, Entry <: HashEntry[A, Entry]] extends 
    * there.
    */
   protected final def nnSizeMapAdd(h: Int) = if (sizemap ne null) {
-    sizemap(h >> sizeMapBucketBitSize) += 1
+    sizemap.nn(h >> sizeMapBucketBitSize) += 1
   }
 
   protected final def nnSizeMapRemove(h: Int) = if (sizemap ne null) {
-    sizemap(h >> sizeMapBucketBitSize) -= 1
+    sizemap.nn(h >> sizeMapBucketBitSize) -= 1
   }
 
   protected final def nnSizeMapReset(tableLength: Int) = if (sizemap ne null) {
     val nsize = calcSizeMapSize(tableLength)
-    if (sizemap.length != nsize) sizemap = new Array[Int](nsize)
+    if (sizemap.nn.length != nsize) sizemap = new Array[Int](nsize)
     else java.util.Arrays.fill(sizemap, 0)
   }
 

@@ -458,30 +458,70 @@ See [more examples](https://github.com/scala/scala3/blob/main/tests/explicit-nul
 Currently, we are unable to track paths with a mutable variable prefix.
 For example, `x.a` if `x` is mutable.
 
-### Tracking Mutable Fields with `@stableNull`
+### Tracking Mutable Variables and Fields with `@stableNull`
 
-By default, mutable class fields (`var`) are not tracked by flow typing, because a concurrent
-assignment could set the field to `null` between the null check and its subsequent use.
-To opt into flow typing for a mutable field, annotate it with
-`scala.annotation.stableNull`.
-The field will then be tracked whenever it is accessed through a stable prefix.
+By default, mutable class fields (`var`) are not tracked by flow typing, because another
+assignment (from another method, a closure, a reentrant call or another thread) could set the
+field back to `null` between the null check and its subsequent use. For the same reason, local
+mutable variables that are assigned in a closure, or used inside a nested method or lambda, are
+not tracked either.
+
+A mutable variable or field can be annotated with `scala.annotation.stableNull` to make it
+trackable. In exchange, the compiler checks that the variable is only ever *assigned*
+non-nullable values: its initial value may be `null`, but every later assignment must have a
+non-nullable type. As a consequence, a `@stableNull` variable can go from `null` to non-null,
+but never back. Once a null check establishes that the variable is non-null, it stays non-null
+forever, so flow typing can rely on this fact anywhere afterwards:
+across method calls, inside closures and in nested methods.
 
 ```scala
 import scala.annotation.stableNull
 
 class A:
-  @stableNull private var s: String | Null = null
+  @stableNull var s: String | Null = null
+
   def getS: String =
     if s == null then s = ""
     s // s: String
+
+  def update(): Unit =
+    s = "updated" // ok
+    s = null // error: a @stableNull variable can only be assigned non-nullable values
+
+def test(a: A): String =
+  if a.s != null then
+    a.update() // whatever it does, `update` cannot set `a.s` back to null
+    a.s // a.s: String
+  else ""
 ```
 
-**Warning:** `@stableNull` can break null safety. The compiler assumes the field stays
-non-nullable after a null check, but nothing prevents another thread, a reentrant call, or
-unrelated code reachable from the same reference from reassigning it to `null` in between.
-We recommend only using it to manage a mutable nullable state *locally* within a class.
-A typical case is a field where `null` represents an uninitialized value that is assigned
-once on first access.
+Fields are tracked when they are accessed through a stable prefix (such as `this` or a `val`).
+Local variables can be annotated as well:
+
+```scala
+@stableNull var x: String | Null = null
+def init(): Unit = x = "hello" // assignments in closures are fine, as long as they are non-null
+init()
+if x != null then
+  val f = () => x.length // ok: x stays non-null, even inside the closure
+  f()
+```
+
+The following rules apply to `@stableNull`:
+
+- It can only be used on concrete mutable variables and fields (`var`s), including `var` class
+  parameters.
+- Assignments to the variable (and explicit calls to its setter) must have a non-nullable type.
+  Use `.nn` to assert that a value is not null. Under `unsafeNulls`, where nullable types are
+  treated as non-nullable, only assigning a value of type `Null` (such as `null`) is rejected.
+- The setter of a `@stableNull` field cannot override or implement another setter, and cannot
+  be overridden.
+
+`@stableNull` is a good fit for a field where `null` represents an uninitialized state that is
+initialized lazily, and which, once initialized, is only ever replaced by other non-null values.
+If the variable needs to be reset to `null` (for example to release a reference for garbage
+collection), it cannot be annotated with `@stableNull`; copy it to a local `val` before the
+null check instead, or use `.nn`.
 
 ### Unsupported Idioms
 

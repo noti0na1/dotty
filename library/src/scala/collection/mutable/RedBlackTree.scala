@@ -38,11 +38,8 @@ private[collection] object RedBlackTree {
 
   final class Node[A, B](
       var key: A, var value: B, var red: Boolean,
-      @annotation.stableNull
       var left: Node[A, B] | Null,
-      @annotation.stableNull
       var right: Node[A, B] | Null,
-      @annotation.stableNull
       var parent: Node[A, B] | Null
     ) {
     override def toString(): String = "Node(" + key + ", " + value + ", " + red + ", " + left + ", " + right + ")"
@@ -108,7 +105,7 @@ private[collection] object RedBlackTree {
     if (node eq null) null else minNodeNonNull(node)
 
   @tailrec def minNodeNonNull[A, B](node: Node[A, B]): Node[A, B] =
-    if (node.left eq null) node else minNodeNonNull(node.left)
+    if (node.left eq null) node else minNodeNonNull(node.left.nn)
 
   def max[A, B](tree: Tree[A, B]): Option[(A, B)] = maxNode(tree.root) match {
     case null => None
@@ -124,7 +121,7 @@ private[collection] object RedBlackTree {
     if (node eq null) null else maxNodeNonNull(node)
 
   @tailrec def maxNodeNonNull[A, B](node: Node[A, B]): Node[A, B] =
-    if (node.right eq null) node else maxNodeNonNull(node.right)
+    if (node.right eq null) node else maxNodeNonNull(node.right.nn)
 
   /** Returns the first (lowest) map entry with a key equal or greater than `key`. Returns `None` if there is no such
    *  node.
@@ -287,7 +284,7 @@ private[collection] object RedBlackTree {
         xParent = z.parent
       }
       else {
-        y = minNodeNonNull(z.right)
+        y = minNodeNonNull(z.right.nn)
         yIsRed = y.red
         x = y.right
 
@@ -381,7 +378,7 @@ private[collection] object RedBlackTree {
    *  @param node the node whose in-order successor is to be found
    */
   private def successor[A, B](node: Node[A, B]): Node[A, B] | Null = {
-    if (node.right ne null) minNodeNonNull(node.right)
+    if (node.right ne null) minNodeNonNull(node.right.nn)
     else {
       var x = node
       var y = x.parent
@@ -401,7 +398,7 @@ private[collection] object RedBlackTree {
    *  @param node the node whose in-order predecessor is to be found
    */
   private def predecessor[A, B](node: Node[A, B]): Node[A, B] | Null = {
-    if (node.left ne null) maxNodeNonNull(node.left)
+    if (node.left ne null) maxNodeNonNull(node.left.nn)
     else {
       var x = node
       var y = x.parent
@@ -418,12 +415,12 @@ private[collection] object RedBlackTree {
     val y = x.right.nn
     x.right = y.left
 
-    if (y.left ne null) y.left.parent = x
+    if (y.left ne null) y.left.nn.parent = x
     y.parent = x.parent
 
     if (x.parent eq null) tree.root = y
-    else if (x eq x.parent.nn.left) x.parent.left = y
-    else x.parent.right = y
+    else if (x eq x.parent.nn.left) x.parent.nn.left = y
+    else x.parent.nn.right = y
 
     y.left = x
     x.parent = y
@@ -434,12 +431,12 @@ private[collection] object RedBlackTree {
     val y = x.left.nn
     x.left = y.right
 
-    if (y.right ne null) y.right.parent = x
+    if (y.right ne null) y.right.nn.parent = x
     y.parent = x.parent
 
     if (x.parent eq null) tree.root = y
-    else if (x eq x.parent.right) x.parent.right = y
-    else x.parent.left = y
+    else if (x eq x.parent.nn.right) x.parent.nn.right = y
+    else x.parent.nn.left = y
 
     y.right = x
     x.parent = y
@@ -456,8 +453,8 @@ private[collection] object RedBlackTree {
    */
   private def transplant[A, B](tree: Tree[A, B], to: Node[A, B], from: Node[A, B] | Null): Unit = {
     if (to.parent eq null) tree.root = from
-    else if (to eq to.parent.nn.left) to.parent.left = from
-    else to.parent.right = from
+    else if (to eq to.parent.nn.left) to.parent.nn.left = from
+    else to.parent.nn.right = from
 
     if (from ne null) from.parent = to.parent
   }
@@ -470,9 +467,9 @@ private[collection] object RedBlackTree {
     if (node ne null) foreachNodeNonNull(node, f)
 
   private def foreachNodeNonNull[A, B, U](node: Node[A, B], f: ((A, B)) => U): Unit = {
-    if (node.left ne null) foreachNodeNonNull(node.left, f)
+    if (node.left ne null) foreachNodeNonNull(node.left.nn, f)
     f((node.key, node.value))
-    if (node.right ne null) foreachNodeNonNull(node.right, f)
+    if (node.right ne null) foreachNodeNonNull(node.right.nn, f)
   }
 
   def foreachKey[A, U](tree: Tree[A, ?], f: A => U): Unit = {
@@ -505,9 +502,9 @@ private[collection] object RedBlackTree {
     if (node ne null) transformNodeNonNull(node, f)
 
   private def transformNodeNonNull[A, B, U](node: Node[A, B], f: (A, B) => B): Unit = {
-    if (node.left ne null) transformNodeNonNull(node.left, f)
+    if (node.left ne null) transformNodeNonNull(node.left.nn, f)
     node.value = f(node.key, node.value)
-    if (node.right ne null) transformNodeNonNull(node.right, f)
+    if (node.right ne null) transformNodeNonNull(node.right.nn, f)
   }
 
   def iterator[A: Ordering, B](tree: Tree[A, B], start: Option[A] = None, end: Option[A] = None): Iterator[(A, B)] =
@@ -592,8 +589,8 @@ private[collection] object RedBlackTree {
     def hasProperParentRefs(node: Node[A, B] | Null): Boolean = {
       if (node eq null) true
       else {
-        if ((node.left ne null) && (node.left.parent ne node) ||
-          (node.right ne null) && (node.right.parent ne node)) false
+        if ((node.left ne null) && (node.left.nn.parent ne node) ||
+          (node.right ne null) && (node.right.nn.parent ne node)) false
         else hasProperParentRefs(node.left) && hasProperParentRefs(node.right)
       }
     }
@@ -613,8 +610,8 @@ private[collection] object RedBlackTree {
   private def isValidBST[A, B](node: Node[A, B] | Null)(implicit ord: Ordering[A]): Boolean = {
     if (node eq null) true
     else {
-      if ((node.left ne null) && (ord.compare(node.key, node.left.key) <= 0) ||
-        (node.right ne null) && (ord.compare(node.key, node.right.key) >= 0)) false
+      if ((node.left ne null) && (ord.compare(node.key, node.left.nn.key) <= 0) ||
+        (node.right ne null) && (ord.compare(node.key, node.right.nn.key) >= 0)) false
       else isValidBST(node.left) && isValidBST(node.right)
     }
   }
@@ -708,8 +705,8 @@ private[collection] object RedBlackTree {
   def copyTree[A, B](n: Node[A, B] | Null): Node[A, B] | Null =
     if(n eq null) null else {
       val c = new Node(n.key, n.value, n.red, copyTree(n.left), copyTree(n.right), null)
-      if(c.left != null) c.left.parent = c
-      if(c.right != null) c.right.parent = c
+      if(c.left != null) c.left.nn.parent = c
+      if(c.right != null) c.right.nn.parent = c
       c
     }
 }

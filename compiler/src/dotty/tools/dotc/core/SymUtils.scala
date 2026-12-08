@@ -61,6 +61,18 @@ class SymUtils:
 
     def isVolatile(using Context): Boolean = self.hasAnnotation(defn.VolatileAnnot)
 
+    /** Is this a mutable variable annotated with `@stableNull`, or the setter of one?
+     *  Under explicit nulls, such a variable may only be assigned non-nullable values,
+     *  so once it is observed to be non-null it stays non-null.
+     *  See `scala.annotation.stableNull`.
+     *
+     *  For a setter, the annotation is looked up on the variable it accesses, since
+     *  PostTyper only keeps the annotation on the field.
+     */
+    def isStableNullVar(using Context): Boolean =
+      if self.isSetter then self.accessedFieldOrGetter.isStableNullVar
+      else self.isMutableVarOrAccessor && self.hasAnnotation(defn.StableNullAnnot)
+
     def isAnyOverride(using Context): Boolean = self.is(Override) || self.is(AbsOverride)
       // careful: AbsOverride is a term only flag. combining with Override would catch only terms.
 

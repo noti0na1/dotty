@@ -49,7 +49,6 @@ class ListBuffer[A]
   @transient private var mutationCount: Int = 0
 
   private var first: List[A] = Nil
-  @annotation.stableNull
   private var last0: ::[A] | Null = null // last element (`last0` just because the name `last` is already taken)
   private var aliased = false
   private var len = 0
@@ -399,7 +398,7 @@ class ListBuffer[A]
    *  @return the last element of this $coll.
    *  @throws NoSuchElementException If the $coll is empty.
    */
-  override def last: A = if (last0 eq null) throw new NoSuchElementException("last of empty ListBuffer") else last0.head
+  override def last: A = if (last0 eq null) throw new NoSuchElementException("last of empty ListBuffer") else last0.nn.head
 
   /** Optionally selects the last element.
    *
@@ -407,7 +406,7 @@ class ListBuffer[A]
    *
    *  @return the last element of this $coll if it is nonempty, `None` if it is empty.
    */
-  override def lastOption: Option[A] = if (last0 eq null) None else Some(last0.head)
+  override def lastOption: Option[A] = if (last0 eq null) None else Some(last0.nn.head)
 
   @nowarn("""cat=deprecation&origin=scala\.collection\.Iterable\.stringPrefix""")
   override protected def stringPrefix = "ListBuffer"

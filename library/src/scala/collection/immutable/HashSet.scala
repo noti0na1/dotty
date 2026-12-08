@@ -1975,7 +1975,6 @@ private[collection] final class HashSetBuilder[A] extends ReusableBuilder[A, Has
    *  Indicates that on next add, the elements should be copied to an identical structure, before continuing
    *  mutations.
    */
-  @annotation.stableNull
   private var aliased: HashSet[A] | Null = null
 
   private def isAliased: Boolean = aliased != null
@@ -2096,11 +2095,11 @@ private[collection] final class HashSetBuilder[A] extends ReusableBuilder[A, Has
     if (rootNode.size == 0) {
       HashSet.empty
     } else if (aliased != null) {
-      aliased
+      aliased.nn
     } else {
       aliased = new HashSet(rootNode)
       releaseFence()
-      aliased
+      aliased.nn
     }
 
   override def addOne(elem: A): this.type = {

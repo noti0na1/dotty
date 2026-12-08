@@ -2269,7 +2269,6 @@ private[immutable] final class HashMapBuilder[K, V] extends ReusableBuilder[(K, 
    *  Indicates that on next add, the elements should be copied to an identical structure, before continuing
    *  mutations.
    */
-  @annotation.stableNull
   private var aliased: HashMap[K, V] | Null = compiletime.uninitialized
 
   private def isAliased: Boolean = aliased != null
@@ -2400,11 +2399,11 @@ private[immutable] final class HashMapBuilder[K, V] extends ReusableBuilder[(K, 
     if (rootNode.size == 0) {
       HashMap.empty
     } else if (aliased != null) {
-      aliased
+      aliased.nn
     } else {
       aliased = new HashMap(rootNode)
       releaseFence()
-      aliased
+      aliased.nn
     }
 
   override def addOne(elem: (K, V)): this.type = {

@@ -1588,7 +1588,8 @@ class Typer(@constructorOnly nestingLevel: Int = 0) extends Namer
                 // This ensures we do the as-seen-from on T with variance -1. Test case neg/i2928.scala
                 val lhsBounds =
                   TypeBounds.lower(lhsSym.info).asSeenFrom(ref.prefix, lhsSym.owner)
-                assignType(cpy.Assign(tree)(lhs1, typed(tree.rhs, lhsBounds.loBound)))
+                val rhs1 = typedAssignRhs(lhsSym, lhsBounds.loBound, tree.rhs)
+                assignType(cpy.Assign(tree)(lhs1, rhs1))
                   .computeAssignNullable()
               else
                 val pre = ref.prefix
@@ -1609,6 +1610,27 @@ class Typer(@constructorOnly nestingLevel: Int = 0) extends Namer
               reassignmentToVal
           }
     }
+
+  /** Type the right-hand side `rhs` of an assignment to the mutable variable `lhsSym`,
+   *  whose type, as seen from the assignment, is `lhsType`.
+   *
+   *  Under explicit nulls, if `lhsSym` is a `@stableNull` variable, the right-hand side
+   *  is typed against the non-nullable part of `lhsType` (so that, for instance, type
+   *  arguments are inferred to be non-nullable), and it is an error if it is nullable.
+   *  See `checkStableNullAssign`.
+   */
+  def typedAssignRhs(lhsSym: Symbol, lhsType: Type, rhs: untpd.Tree)(using Context): Tree =
+    if ctx.explicitNulls && lhsSym.isStableNullVar && !this.isInstanceOf[ReTyper] then
+      val nonNullType = lhsType.stripNull()
+      val rhs1 =
+        if nonNullType eq lhsType then typed(rhs, lhsType)
+        else tryEither(typed(rhs, nonNullType)): (_, _) =>
+          // Type against the declared type instead, so that the error reported
+          // by `checkStableNullAssign` is more informative than a type mismatch.
+          typed(rhs, lhsType)
+      checkStableNullAssign(lhsSym, lhsType, rhs1)
+      rhs1
+    else typed(rhs, lhsType)
 
   def typedBlockStats(stats: List[untpd.Tree])(using Context): (List[tpd.Tree], Context) =
     index(stats)

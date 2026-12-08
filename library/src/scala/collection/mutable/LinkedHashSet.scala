@@ -47,10 +47,8 @@ class LinkedHashSet[A]
 
   /*private*/ type Entry = LinkedHashSet.Entry[A]
 
-  @annotation.stableNull
   protected var firstEntry: Entry | Null = null
 
-  @annotation.stableNull
   protected var lastEntry: Entry | Null = null
 
   /* Uses the same implementation as mutable.HashSet. The hashtable holds the following invariant:
@@ -190,9 +188,9 @@ class LinkedHashSet[A]
    */
   private def deleteEntry(e: Entry): Unit = {
     if (e.earlier eq null) firstEntry = e.later
-    else e.earlier.later = e.later
+    else e.earlier.nn.later = e.later
     if (e.later eq null) lastEntry = e.earlier
-    else e.later.earlier = e.earlier
+    else e.later.nn.earlier = e.earlier
     e.earlier = null
     e.later = null
     e.next = null
@@ -343,15 +341,15 @@ object LinkedHashSet extends IterableFactory[LinkedHashSet] {
    *  @param hash the hash value of `key`
    */
   private[mutable] final class Entry[A](val key: A, val hash: Int) {
-    @annotation.stableNull var earlier: Entry[A] | Null = null
-    @annotation.stableNull var later: Entry[A] | Null = null
-    @annotation.stableNull var next: Entry[A] | Null = null
+    var earlier: Entry[A] | Null = null
+    var later: Entry[A] | Null = null
+    var next: Entry[A] | Null = null
 
     @tailrec
     final def findEntry(k: A, h: Int): Entry[A] | Null =
       if (h == hash && k == key) this
       else if ((next eq null) || (hash > h)) null
-      else next.findEntry(k, h)
+      else next.nn.findEntry(k, h)
   }
 
   /** The default load factor for the hash table. */

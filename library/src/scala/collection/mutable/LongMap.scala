@@ -82,8 +82,8 @@ final class LongMap[V] private[collection] (defaultEntry: Long -> V, initialBuff
 
   private var mask = 0
   private var extraKeys: Int = 0
-  @annotation.stableNull private var zeroValue: AnyRef | Null = null
-  @annotation.stableNull private var minValue: AnyRef | Null = null
+  private var zeroValue: AnyRef | Null = null
+  private var minValue: AnyRef | Null = null
   private var _size = 0
   private var _vacant = 0
   private var _keys: Array[Long] = compiletime.uninitialized

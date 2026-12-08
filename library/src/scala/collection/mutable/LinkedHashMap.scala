@@ -53,10 +53,8 @@ class LinkedHashMap[K, V]
 
   private[collection] def _firstEntry: Entry | Null = firstEntry
 
-  @annotation.stableNull
   protected var firstEntry: Entry | Null = null
 
-  @annotation.stableNull
   protected var lastEntry: Entry | Null = null
 
   /* Uses the same implementation as mutable.HashMap. The hashtable holds the following invariant:

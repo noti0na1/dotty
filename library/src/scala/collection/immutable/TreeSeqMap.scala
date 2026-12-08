@@ -320,13 +320,12 @@ object TreeSeqMap extends MapFactory[TreeSeqMap] {
     private val bdr = new MapBuilderImpl[K, (Int, V)]
     private var ong = Ordering.empty[K]
     private var ord = 0
-    @annotation.stableNull
     private var aliased: TreeSeqMap[K, V] | Null = null
 
     override def addOne(elem: (K, V)): this.type = addOne(elem._1, elem._2)
     def addOne(key: K, value: V): this.type = {
       if (aliased ne null) {
-        aliased = aliased.updated(key, value)
+        aliased = aliased.nn.updated(key, value)
       } else {
         bdr.getOrElse(key, null) match {
           case (o, v) =>
@@ -356,7 +355,7 @@ object TreeSeqMap extends MapFactory[TreeSeqMap] {
       if (aliased eq null) {
         aliased = new TreeSeqMap(ong, bdr.result(), ord, orderedBy)
       }
-      aliased
+      aliased.nn
     }
   }
 

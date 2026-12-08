@@ -471,9 +471,9 @@ private[concurrent] object Promise {
    *  @tparam T the output type (the value type produced by the transformation)
    */
   final class Transformation[-F, T] private (
-    @annotation.stableNull private final var _fun: (Any => Any) | Null,
-    @annotation.stableNull private final var _ec: ExecutionContext | Null,
-    @annotation.stableNull private final var _arg: Try[F @uncheckedVariance] | Null,
+    private final var _fun: (Any => Any) | Null,
+    private final var _ec: ExecutionContext | Null,
+    private final var _arg: Try[F @uncheckedVariance] | Null,
     private final val _xform: Int
   ) extends DefaultPromise[T]() with Callbacks[F] with Runnable with Batchable {
     final def this(xform: Int, f: (? => ?) | Null, ec: ExecutionContext) =
