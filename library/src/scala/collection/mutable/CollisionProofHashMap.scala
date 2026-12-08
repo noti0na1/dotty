@@ -582,11 +582,11 @@ final class CollisionProofHashMap[K, V](initialCapacity: Int, loadFactor: Double
       }
       else if (z.right eq null) {
         x = z.left
-        root = transplant(root, z, z.left)
+        root = transplant(root, z, z.left.nn)
         xParent = z.parent
       }
       else {
-        y = CollisionProofHashMap.minNodeNonNull(z.right)
+        y = CollisionProofHashMap.minNodeNonNull(z.right.nn)
         yIsRed = y.red
         x = y.right
 
@@ -681,7 +681,7 @@ final class CollisionProofHashMap[K, V](initialCapacity: Int, loadFactor: Double
     x.right = y.left
 
     val xp = x.parent
-    if (y.left ne null) y.left.parent = x
+    if (y.left ne null) y.left.nn.parent = x
     y.parent = xp
 
     if (xp eq null) root = y
@@ -699,7 +699,7 @@ final class CollisionProofHashMap[K, V](initialCapacity: Int, loadFactor: Double
     x.left = y.right
 
     val xp = x.parent
-    if (y.right ne null) y.right.parent = x
+    if (y.right ne null) y.right.nn.parent = x
     y.parent = xp
 
     if (xp eq null) root = y
@@ -722,8 +722,8 @@ final class CollisionProofHashMap[K, V](initialCapacity: Int, loadFactor: Double
   private def transplant(_root: RBNode, to: RBNode, from: RBNode): RBNode = {
     var root = _root
     if (to.parent eq null) root = from
-    else if (to eq to.parent.left) to.parent.left = from
-    else to.parent.right = from
+    else if (to eq to.parent.nn.left) to.parent.nn.left = from
+    else to.parent.nn.right = from
     if (from ne null) from.parent = to.parent
     root
   }
@@ -814,11 +814,8 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
 
   final class RBNode[K, V](
       var key: K, var hash: Int, var value: V, var red: Boolean,
-      @annotation.stableNull
       var left: RBNode[K, V] | Null,
-      @annotation.stableNull
       var right: RBNode[K, V] | Null,
-      @annotation.stableNull
       var parent: RBNode[K, V] | Null
     ) extends Node {
     override def toString(): String = "RBNode(" + key + ", " + hash + ", " + value + ", " + red + ", " + left + ", " + right + ")"
@@ -826,28 +823,28 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
     @tailrec def getNode(k: K, h: Int)(implicit ord: Ordering[K]): RBNode[K, V] | Null = {
       val cmp = compare(k, h, this)
       if (cmp < 0) {
-        if(left ne null) left.getNode(k, h) else null
+        if(left ne null) left.nn.getNode(k, h) else null
       } else if (cmp > 0) {
-        if(right ne null) right.getNode(k, h) else null
+        if(right ne null) right.nn.getNode(k, h) else null
       } else this
     }
 
     def foreach[U](f: ((K, V)) => U): Unit = {
-      if(left ne null) left.foreach(f)
+      if(left ne null) left.nn.foreach(f)
       f((key, value))
-      if(right ne null) right.foreach(f)
+      if(right ne null) right.nn.foreach(f)
     }
 
     def foreachEntry[U](f: (K, V) => U): Unit = {
-      if(left ne null) left.foreachEntry(f)
+      if(left ne null) left.nn.foreachEntry(f)
       f(key, value)
-      if(right ne null) right.foreachEntry(f)
+      if(right ne null) right.nn.foreachEntry(f)
     }
 
     def foreachNode[U](f: RBNode[K, V] => U): Unit = {
-      if(left ne null) left.foreachNode(f)
+      if(left ne null) left.nn.foreachNode(f)
       f(this)
-      if(right ne null) right.foreachNode(f)
+      if(right ne null) right.nn.foreachNode(f)
     }
   }
 
@@ -855,7 +852,7 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
     new RBNode(key, hash, value, red, null, null, parent)
 
   @tailrec private def minNodeNonNull[A, B](node: RBNode[A, B]): RBNode[A, B] =
-    if (node.left eq null) node else minNodeNonNull(node.left)
+    if (node.left eq null) node else minNodeNonNull(node.left.nn)
 
   /** Returns the node that follows `node` in an in-order tree traversal. If `node` has the maximum key (and is,
    *  therefore, the last node), this method returns `null`.
@@ -866,7 +863,7 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
    *  @return the in-order successor of `node`, or `null` if `node` is the last node in the traversal
    */
   private def successor[A, B](node: RBNode[A, B]): RBNode[A, B] | Null = {
-    if (node.right ne null) minNodeNonNull(node.right)
+    if (node.right ne null) minNodeNonNull(node.right.nn)
     else {
       var x = node
       var y = x.parent
@@ -894,7 +891,7 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
 
   /////////////////////////// Linked List Node
 
-  private final class LLNode[K, V](var key: K, var hash: Int, var value: V, @annotation.stableNull var next: LLNode[K, V] | Null) extends Node {
+  private final class LLNode[K, V](var key: K, var hash: Int, var value: V, var next: LLNode[K, V] | Null) extends Node {
     override def toString() = s"LLNode($key, $value, $hash) -> $next"
 
     private def eq(a: Any, b: Any): Boolean =
@@ -903,22 +900,22 @@ object CollisionProofHashMap extends SortedMapFactory[CollisionProofHashMap] {
     @tailrec def getNode(k: K, h: Int)(implicit ord: Ordering[K]): LLNode[K, V] | Null = {
       if(h == hash && eq(k, key) /*ord.compare(k, key) == 0*/) this
       else if((next eq null) || (hash > h)) null
-      else next.getNode(k, h)
+      else next.nn.getNode(k, h)
     }
 
     @tailrec def foreach[U](f: ((K, V)) => U): Unit = {
       f((key, value))
-      if(next ne null) next.foreach(f)
+      if(next ne null) next.nn.foreach(f)
     }
 
     @tailrec def foreachEntry[U](f: (K, V) => U): Unit = {
       f(key, value)
-      if(next ne null) next.foreachEntry(f)
+      if(next ne null) next.nn.foreachEntry(f)
     }
 
     @tailrec def foreachNode[U](f: LLNode[K, V] => U): Unit = {
       f(this)
-      if(next ne null) next.foreachNode(f)
+      if(next ne null) next.nn.foreachNode(f)
     }
   }
 }

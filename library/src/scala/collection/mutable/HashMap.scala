@@ -641,7 +641,7 @@ object HashMap extends MapFactory[HashMap] {
     def newBuilder: Builder[(K, V), HashMap[K, V]] = HashMap.newBuilder(tableLength, loadFactor)
   }
 
-  private[collection] final class Node[K, V](_key: K, _hash: Int, private var _value: V, @annotation.stableNull private var _next: Node[K, V] | Null) {
+  private[collection] final class Node[K, V](_key: K, _hash: Int, private var _value: V, private var _next: Node[K, V] | Null) {
     def key: K = _key
     def hash: Int = _hash
     def value: V = _value
@@ -653,18 +653,18 @@ object HashMap extends MapFactory[HashMap] {
     def findNode(k: K, h: Int): Node[K, V] | Null =
       if(h == _hash && k == _key) this
       else if((_next eq null) || (_hash > h)) null
-      else _next.findNode(k, h)
+      else _next.nn.findNode(k, h)
 
     @tailrec
     def foreach[U](f: ((K, V)) => U): Unit = {
       f((_key, _value))
-      if(_next ne null) _next.foreach(f)
+      if(_next ne null) _next.nn.foreach(f)
     }
 
     @tailrec
     def foreachEntry[U](f: (K, V) => U): Unit = {
       f(_key, _value)
-      if(_next ne null) _next.foreachEntry(f)
+      if(_next ne null) _next.nn.foreachEntry(f)
     }
 
     override def toString() = s"Node($key, $value, $hash) -> $next"

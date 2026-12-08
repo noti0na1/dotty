@@ -24,6 +24,7 @@ import util.Spans.Span
 import rewrites.Rewrites.patch
 import inlines.Inlines
 import Decorators.*
+import NullOpsDecorator.*
 import ErrorReporting.{err, errorType}
 import config.Printers.{typr, patmatch}
 import NameKinds.DefaultGetterName
@@ -673,6 +674,14 @@ object Checking {
       else if !sym.owner.isClass && !(sym.is(Param) && sym.owner.isConstructor) then fail(em"@publicInBinary cannot be used on local definitions")
       else if sym.is(ParamAccessor) && sym.is(Private) then fail(em"@publicInBinary cannot be non `val` constructor parameters")
       else if sym.is(Private) && !sym.privateWithin.exists && !sym.isConstructor then fail(em"@publicInBinary cannot be used on private definitions\n\nConsider using `private[${sym.owner.name}]` or `protected` instead")
+    // The annotation on a `var` class parameter is also kept on the constructor parameter,
+    // and the setter of a variable shares its modifiers, so only check the variable itself.
+    if sym.hasAnnotation(defn.StableNullAnnot)
+      && !(sym.is(TermParam) && sym.owner.isConstructor)
+      && !sym.isSetter
+    then
+      if !sym.isMutableVar || sym.is(Deferred) then
+        fail(em"@stableNull can only be used on concrete mutable variables and fields (`var`s)")
     if (sym.hasAnnotation(defn.NativeAnnot)) {
       if (!sym.is(Deferred))
         fail(NativeMembersMayNotHaveImplementation(sym))
@@ -1017,6 +1026,7 @@ object Checking {
 
   trait ReChecking extends Checking {
     import tpd.*
+    override def checkStableNullAssign(sym: Symbol, lhsType: Type, rhs: Tree)(using Context): Unit = ()
     override def checkEnumParent(cls: Symbol, firstParent: Symbol)(using Context): Unit = ()
     override def checkEnum(cdef: untpd.TypeDef, cls: Symbol, firstParent: Symbol)(using Context): Unit = ()
     override def checkRefsLegal(tree: tpd.Tree, badOwner: Symbol, allowed: (Name, Symbol) => Boolean, where: String)(using Context): Unit = ()
@@ -1064,6 +1074,34 @@ trait Checking {
 
   def checkNonCyclicInherited(joint: Type, parents: List[Type], decls: Scope, pos: SrcPos)(using Context): Unit =
     Checking.checkNonCyclicInherited(joint, parents, decls, pos)
+
+  /** Under explicit nulls, check that `rhs`, which is assigned to the `@stableNull`
+   *  variable `sym` (directly or through its setter), has a non-nullable type.
+   *  `lhsType` is the declared type of the variable, as seen from the assignment.
+   *
+   *  A `@stableNull` variable may be initialized with a nullable value, but every later
+   *  assignment must be non-nullable: once the variable is non-null, it stays non-null.
+   *  This is what makes it safe to track the variable for nullability by flow typing,
+   *  even when it is assigned in closures or in other methods.
+   *
+   *  Under `unsafeNulls`, nullable types are treated as non-nullable, so that a nullable
+   *  value cannot be told apart from one that was asserted to be non-null (e.g. by `.nn`).
+   *  There, only values of type `Null` (such as `null` itself) are rejected.
+   */
+  def checkStableNullAssign(sym: Symbol, lhsType: Type, rhs: Tree)(using Context): Unit =
+    if ctx.explicitNulls && sym.isStableNullVar then
+      val rhsType = rhs.tpe
+      val expected = lhsType.stripNull()
+      val isNullable =
+        if Nullables.unsafeNullsEnabled then rhsType.widenDealias.isNullType
+        else !rhsType.frozen_<:<(expected)
+      if !rhsType.isError && isNullable then
+        val variable = if sym.isSetter then sym.accessedFieldOrGetter.orElse(sym) else sym
+        report.error(
+          em"""Cannot assign a value of type $rhsType to ${variable.showLocated},
+              |since ${variable.name} is annotated with @stableNull.
+              |A @stableNull variable can only be assigned non-nullable values of type $expected.""",
+          rhs.srcPos)
 
   /** Check that type `tp` is stable. */
   def checkStable(tp: Type, pos: SrcPos, kind: String)(using Context): Unit =

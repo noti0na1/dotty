@@ -103,7 +103,7 @@ private[concurrent] trait BatchingExecutor extends Executor {
    * the `first` field. Subsequent Runnables are stored in the array called `other`.
   */
   private sealed abstract class AbstractBatch protected (
-    @annotation.stableNull protected final var first: Runnable | Null,
+    protected final var first: Runnable | Null,
     protected final var other: Array[Runnable | Null],
     protected final var size: Int
   ) {

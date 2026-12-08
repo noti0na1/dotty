@@ -1315,6 +1315,17 @@ trait Applications extends Compatibility {
   def isAcceptedSpuriousApply(fun: Tree, args: List[untpd.Tree])(using Context): Boolean =
     false
 
+  /** If `app` is an explicit call `x_=(rhs)` of the setter of a `@stableNull` variable,
+   *  check that `rhs` is not nullable, as is done for assignments `x = rhs`.
+   */
+  private def checkStableNullSetterCall(funRef: TermRef, app: Tree)(using Context): Unit =
+    val setter = funRef.symbol
+    if ctx.explicitNulls && setter.isSetter && setter.isStableNullVar then
+      (app, funRef.widen) match
+        case (Apply(_, arg :: Nil), mt: MethodType) =>
+          checkStableNullAssign(setter, mt.paramInfos.head, arg)
+        case _ =>
+
   /** Typecheck application. Result could be an `Apply` node,
    *  or, if application is an operator assignment, also an `Assign` or
    *  Block node.
@@ -1389,6 +1400,7 @@ trait Applications extends Compatibility {
               fun1
             else
               val app = ApplyTo(tree, fun1, funRef, proto, pt)
+              checkStableNullSetterCall(funRef, app)
               convertNewGenericArray(
                 widenEnumCase(
                   postProcessByNameArgs(funRef, app).computeNullable(),

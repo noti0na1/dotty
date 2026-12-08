@@ -406,9 +406,7 @@ abstract class Source extends Iterator[Char] with Closeable {
     report(pos, "warning! " + msg, out)
   }
 
-  @annotation.stableNull
   private var resetFunction: (() -> Source) | Null = null
-  @annotation.stableNull
   private var closeFunction: (() -> Unit) | Null = null
   private var positioner: Positioner^{this} = RelaxedPositioner
 
@@ -440,11 +438,11 @@ abstract class Source extends Iterator[Char] with Closeable {
 
   /** The close() method closes the underlying resource. */
   def close(): Unit = {
-    if (closeFunction != null) closeFunction()
+    if (closeFunction != null) closeFunction.nn()
   }
 
   /** The reset() method creates a fresh copy of this Source. */
   def reset(): Source =
-    if (resetFunction != null) resetFunction()
+    if (resetFunction != null) resetFunction.nn()
     else throw new UnsupportedOperationException("Source's reset() method was not set.")
 }

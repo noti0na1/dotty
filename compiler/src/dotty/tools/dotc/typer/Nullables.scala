@@ -163,7 +163,11 @@ object Nullables:
    *
    *  This is the case if one of the following holds:
    *  1) The reference is a path to an immutable `val`.
-   *  2) The reference is to a mutable variable, in which case all assignments to it must be
+   *  2) The reference is to a mutable variable or field annotated with `@stableNull`,
+   *    and its prefix (if any) is stable. Such a variable can only be assigned non-nullable
+   *    values (see `checkStableNullAssign`), so once it is known to be non-null it stays
+   *    non-null, no matter where or when it is assigned.
+   *  3) The reference is to a mutable variable, in which case all assignments to it must be
    *    reachable (in the sense of how it is defined in assignmentSpans) _and_ the variable
    *    must not be used "out of order" (in the sense specified by `usedOutOfOrder`).
    *
@@ -188,14 +192,8 @@ object Nullables:
    */
   def isTracked(ref: TermRef)(using Context) = // true
     val sym = ref.symbol
-
-    def isNullStableField: Boolean =
-      ref.prefix.isStable
-      && sym.isField
-      && sym.hasAnnotation(defn.StableNullAnnot)
-
     ref.isStable
-    || isNullStableField
+    || sym.isStableNullVar && ref.prefix.isStable // `NoPrefix` (local variables) is stable
     || { val unit = ctx.compilationUnit
          !ref.usedOutOfOrder
          && sym.span.exists
@@ -254,15 +252,23 @@ object Nullables:
       if info.isEmpty then infos
       else info :: infos
 
-    /** Retract all references to mutable variables */
+    /** Retract all references to mutable variables, except for `@stableNull` variables,
+     *  which cannot become null again once they are known to be non-null.
+     */
     def retractMutables(using Context) =
       val mutables = infos.foldLeft(Set[TermRef]()):
         (ms, info) => ms.union(
                         if info.asserted == null then Set.empty
-                        else info.asserted.filter(_.symbol.isMutableVarOrAccessor))
+                        else info.asserted.filter(ref => isRetractableMutable(ref.symbol)))
       infos.extendWith(NotNullInfo(Set(), mutables))
 
   end extension
+
+  /** Is `sym` a mutable variable whose not-null facts can be invalidated by later
+   *  assignments? This is the case for all mutable variables except `@stableNull` ones.
+   */
+  private def isRetractableMutable(sym: Symbol)(using Context): Boolean =
+    sym.isMutableVarOrAccessor && !sym.isStableNullVar
 
   extension (ref: TermRef)
 
@@ -301,6 +307,9 @@ object Nullables:
     *    val y: String = f // danger
     *  }
     *  ```
+    *
+    *  A use of a `@stableNull` variable is never out of order: such a variable can only be
+    *  assigned non-nullable values, so a not-null fact about it can never be invalidated.
     */
     def usedOutOfOrder(using Context): Boolean =
       val refSym = ref.symbol
@@ -313,7 +322,7 @@ object Nullables:
             || s.isClass // not in a class
             || recur(s.owner))
 
-      refSym.isMutableVarOrAccessor // if it is immutable, we don't need to check the rest conditions
+      isRetractableMutable(refSym) // if it is immutable or @stableNull, we don't need to check the rest conditions
       && refOwner.isTerm
       && recur(ctx.owner)
   end extension
@@ -550,7 +559,8 @@ object Nullables:
 
     def isRetracted(ref: TermRef): Boolean =
       val sym = ref.symbol
-      sym.span.exists
+      !sym.isStableNullVar // assignments to @stableNull variables are never nullable
+      && sym.span.exists
       && assignmentSpans.getOrElse(sym.span.start, Nil).exists(whileSpan.contains(_))
       && ctx.notNullInfos.impliesNotNull(ref)
 
@@ -580,7 +590,7 @@ object Nullables:
             object dropNotNull extends TreeMap:
               var dropped: Boolean = false
               override def transform(t: Tree)(using Context) = t match
-                case AssertNotNull(t0) if t0.symbol.isMutableVarOrAccessor =>
+                case AssertNotNull(t0) if isRetractableMutable(t0.symbol) =>
                   nullables.println(i"dropping $t")
                   dropped = true
                   transform(t0)

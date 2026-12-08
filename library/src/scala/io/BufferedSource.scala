@@ -72,7 +72,7 @@ class BufferedSource(inputStream: InputStream, bufferSize: Int)(implicit val cod
 
   class BufferedLineIterator extends AbstractIterator[String] with Iterator[String] {
     private val lineReader = decachedReader
-    @annotation.stableNull var nextLine: String | Null = null
+    var nextLine: String | Null = null
 
     override def hasNext = {
       if (nextLine == null)

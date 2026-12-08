@@ -1112,8 +1112,8 @@ private[collection] class TrieMapIterator[K, V](var level: Int, private var ct: 
   private val stack = new Array[Array[BasicNode]](7)
   private val stackpos = new Array[Int](7)
   private var depth = -1
-  @annotation.stableNull private var subiter: Iterator[(K, V)] | Null = null
-  @annotation.stableNull private var current: KVNode[K, V] | Null = null
+  private var subiter: Iterator[(K, V)] | Null = null
+  private var current: KVNode[K, V] | Null = null
 
   if (mustInit) initialize()
 
@@ -1121,11 +1121,11 @@ private[collection] class TrieMapIterator[K, V](var level: Int, private var ct: 
 
   def next(): (K, V) = {
     if (subiter ne null) {
-      val r = subiter.next()
+      val r = subiter.nn.next()
       checkSubiter()
       r
     } else if (current ne null) {
-      val r = current.kvPair
+      val r = current.nn.kvPair
       advance()
       r
     } else Iterator.empty.next()
@@ -1190,7 +1190,7 @@ private[collection] class TrieMapIterator[K, V](var level: Int, private var ct: 
     // this one needs to be evaluated
     if (this.subiter == null) it.subiter = null
     else {
-      val lst = this.subiter.to(immutable.List)
+      val lst = this.subiter.nn.to(immutable.List)
       this.subiter = lst.iterator
       it.subiter = lst.iterator
     }
