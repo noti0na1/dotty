@@ -165,7 +165,7 @@ object Nullables:
    *  1) The reference is a path to an immutable `val`.
    *  2) The reference is to a mutable variable or field annotated with `@stableNull`,
    *    and its prefix (if any) is stable. Such a variable can only be assigned non-nullable
-   *    values (see `checkStableNullAssign`), so once it is known to be non-null it stays
+   *    values (see `assignableType` in `SymUtils`), so once it is known to be non-null it stays
    *    non-null, no matter where or when it is assigned.
    *  3) The reference is to a mutable variable, in which case all assignments to it must be
    *    reachable (in the sense of how it is defined in assignmentSpans) _and_ the variable

@@ -100,7 +100,8 @@ object desugar {
 // ----- DerivedTypeTrees -----------------------------------
 
   class SetterParamTree(implicit @constructorOnly src: SourceFile) extends DerivedTypeTree {
-    def derivedTree(sym: Symbol)(using Context): tpd.TypeTree = tpd.TypeTree(sym.info.resultType)
+    def derivedTree(sym: Symbol)(using Context): tpd.TypeTree =
+      tpd.TypeTree(sym.assignableType(sym.info.resultType))
   }
 
   class TypeRefTree(implicit @constructorOnly src: SourceFile) extends DerivedTypeTree {

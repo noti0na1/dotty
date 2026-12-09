@@ -1,6 +1,7 @@
 import scala.annotation.stableNull
 
-// `@stableNull` variables can only be assigned non-nullable values.
+// `@stableNull` variables can only be assigned non-nullable values: for assignments
+// and setter calls, a `@stableNull` variable of type `T | Null` behaves like one of type `T`.
 
 class A:
   @stableNull var s: String | Null = null

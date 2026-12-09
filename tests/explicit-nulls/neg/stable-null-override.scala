@@ -1,7 +1,8 @@
 import scala.annotation.stableNull
 
-// The setter of a `@stableNull` variable cannot implement or override another setter,
-// since the variable could then be assigned nullable values through the other setter.
+// The setter of a `@stableNull` variable of type `T | Null` takes a `T`, so it cannot
+// implement or override a setter that takes a `T | Null`: otherwise, the variable could
+// be assigned nullable values through the other setter.
 
 trait U:
   var v: String | Null

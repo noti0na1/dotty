@@ -12,6 +12,7 @@ import StdNames.*
 import NameKinds.*
 import Flags.*
 import Decorators.*
+import NullOpsDecorator.stripNull
 import Constants.Constant
 import Annotations.Annotation
 import Phases.*
@@ -61,17 +62,22 @@ class SymUtils:
 
     def isVolatile(using Context): Boolean = self.hasAnnotation(defn.VolatileAnnot)
 
-    /** Is this a mutable variable annotated with `@stableNull`, or the setter of one?
-     *  Under explicit nulls, such a variable may only be assigned non-nullable values,
-     *  so once it is observed to be non-null it stays non-null.
+    /** Is this a mutable variable annotated with `@stableNull`?
+     *  Under explicit nulls, such a variable may only be assigned non-nullable values
+     *  (see `assignableType`), so once it is observed to be non-null it stays non-null.
      *  See `scala.annotation.stableNull`.
-     *
-     *  For a setter, the annotation is looked up on the variable it accesses, since
-     *  PostTyper only keeps the annotation on the field.
      */
     def isStableNullVar(using Context): Boolean =
-      if self.isSetter then self.accessedFieldOrGetter.isStableNullVar
-      else self.isMutableVarOrAccessor && self.hasAnnotation(defn.StableNullAnnot)
+      self.isMutableVarOrAccessor && self.hasAnnotation(defn.StableNullAnnot)
+
+    /** The type of the values that can be assigned to this mutable variable, where `tp`
+     *  is the type of the variable. This is also the parameter type of its setter.
+     *
+     *  Under explicit nulls, a `@stableNull` variable can only be assigned non-nullable
+     *  values, so `Null` is stripped from `tp`. Otherwise, this is `tp`.
+     */
+    def assignableType(tp: Type)(using Context): Type =
+      if ctx.explicitNulls && self.isStableNullVar then tp.stripNull() else tp
 
     def isAnyOverride(using Context): Boolean = self.is(Override) || self.is(AbsOverride)
       // careful: AbsOverride is a term only flag. combining with Override would catch only terms.

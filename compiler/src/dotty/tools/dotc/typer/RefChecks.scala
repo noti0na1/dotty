@@ -338,8 +338,6 @@ object RefChecks {
    *    1.13.  If O is non-experimental, M must be non-experimental.
    *    1.14.  If O has @publicInBinary, M must have @publicInBinary.
    *    1.15.  If O is non-preview, M must be non-preview
-   *    1.16.  M is not the setter of a `@stableNull` variable: otherwise, the variable
-   *           could be assigned nullable values through O.
    *  2. Check that only abstract classes have deferred members
    *  3. Check that concrete classes do not have deferred definitions
    *     that are not implemented in a subclass.
@@ -695,11 +693,6 @@ object RefChecks {
         overrideError("also needs to be declared with @publicInBinary")
       else if !other.isPreview && member.hasAnnotation(defn.PreviewAnnot) then // (1.15)
         overrideError("may not override non-preview member")
-      else if member.isSetter && member.isStableNullVar then // (1.16)
-        if trueMatch && noErrorType then
-          emitOverrideError(
-            em"""${member.accessedFieldOrGetter.showLocated} is annotated with @stableNull,
-                |so its setter cannot implement or override ${other.showLocated}""")
       else
         other.getAnnotation(defn.DeprecatedOverridingAnnot).foreach(overrideDeprecation(_, member, other))
     end checkOverride

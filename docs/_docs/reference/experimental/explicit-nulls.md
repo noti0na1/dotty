@@ -467,12 +467,12 @@ mutable variables that are assigned in a closure, or used inside a nested method
 not tracked either.
 
 A mutable variable or field can be annotated with `scala.annotation.stableNull` to make it
-trackable. In exchange, the compiler checks that the variable is only ever *assigned*
-non-nullable values: its initial value may be `null`, but every later assignment must have a
-non-nullable type. As a consequence, a `@stableNull` variable can go from `null` to non-null,
-but never back. Once a null check establishes that the variable is non-null, it stays non-null
-forever, so flow typing can rely on this fact anywhere afterwards:
-across method calls, inside closures and in nested methods.
+trackable. In exchange, the variable can only ever be *assigned* non-nullable values: its
+initial value may be `null`, but when it comes to assignments, a `@stableNull` variable of
+type `T | Null` behaves like a variable of type `T`. As a consequence, a `@stableNull` variable
+can go from `null` to non-null, but never back. Once a null check establishes that the variable
+is non-null, it stays non-null forever, so flow typing can rely on this fact anywhere
+afterwards: across method calls, inside closures and in nested methods.
 
 ```scala
 import scala.annotation.stableNull
@@ -486,7 +486,7 @@ class A:
 
   def update(): Unit =
     s = "updated" // ok
-    s = null // error: a @stableNull variable can only be assigned non-nullable values
+    s = null // error: Found: Null, Required: String
 
 def test(a: A): String =
   if a.s != null then
@@ -511,11 +511,12 @@ The following rules apply to `@stableNull`:
 
 - It can only be used on concrete mutable variables and fields (`var`s), including `var` class
   parameters.
-- Assignments to the variable (and explicit calls to its setter) must have a non-nullable type.
-  Use `.nn` to assert that a value is not null. Under `unsafeNulls`, where nullable types are
-  treated as non-nullable, only assigning a value of type `Null` (such as `null`) is rejected.
-- The setter of a `@stableNull` field cannot override or implement another setter, and cannot
-  be overridden.
+- If the type of the variable is `T | Null`, the expected type of an assignment to it is `T`,
+  and the parameter type of its setter is `T` as well. Use `.nn` to assert that a value is not
+  null. Under `unsafeNulls`, nullable values can be used as non-nullable ones, so they can be
+  assigned, as for any other variable of a non-nullable type.
+- As a consequence, the setter of a `@stableNull` field cannot implement or override a setter
+  that takes a `T | Null`, such as the setter of an abstract `var` of type `T | Null`.
 
 `@stableNull` is a good fit for a field where `null` represents an uninitialized state that is
 initialized lazily, and which, once initialized, is only ever replaced by other non-null values.

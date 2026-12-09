@@ -8,11 +8,11 @@ import language.experimental.captureChecking
  *  Normally, a mutable field (or a local variable that is captured by a closure) is not
  *  tracked by flow typing, since it could be set back to `null` between a null check and a
  *  later use. A `@stableNull` variable can only be assigned non-nullable values: its initial
- *  value may be `null`, but every later assignment must have a non-nullable type, which the
- *  compiler checks. As a consequence, once such a variable is non-null, it stays non-null,
- *  so a null check can be relied on anywhere afterwards: across method calls, inside
- *  closures and in nested methods. A field is tracked when it is accessed through a stable
- *  prefix.
+ *  value may be `null`, but if its type is `T | Null`, the expected type of an assignment to it
+ *  is `T`, as is the parameter type of its setter. As a consequence, once such a variable is
+ *  non-null, it stays non-null, so a null check can be relied on anywhere afterwards: across
+ *  method calls, inside closures and in nested methods. A field is tracked when it is
+ *  accessed through a stable prefix.
  *
  *  {{{
  *  class A:
@@ -23,11 +23,10 @@ import language.experimental.captureChecking
  *      s // s: String
  *
  *    def reset(): Unit =
- *      s = null // error: a @stableNull variable can only be assigned non-nullable values
+ *      s = null // error: Found: Null, Required: String
  *  }}}
  *
- *  The annotation can only be used on concrete mutable variables and fields, and the setter
- *  of a `@stableNull` field cannot override or implement another setter.
+ *  The annotation can only be used on concrete mutable variables and fields.
  *  See `tests/explicit-nulls/pos/stable-null.scala` for more examples.
  */
 final class stableNull extends StaticAnnotation
