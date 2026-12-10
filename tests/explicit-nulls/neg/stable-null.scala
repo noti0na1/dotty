@@ -40,6 +40,23 @@ def local(): Unit =
   def g(y: String | Null): Unit = x = y // error
   x = "a" // ok
 
+// A local `@stableNull` variable is only known to be non-null in code that runs after the check
+def localBeforeCheck(): Unit =
+  @stableNull var x: String | Null = null
+  val f = () => x.length // error: f is created before x is known to be non-null
+  def g: Int = x.length // error
+  x = "a"
+  val h = () => x.length // ok
+  def k: Int = x.length // ok
+
+def localForwardRef(): Int =
+  @stableNull var x: String | Null = null
+  g()
+  x = "a"
+  def f(): Int = x.length // error: f is called by g, which is called before x is assigned
+  def g(): Int = f()
+  0
+
 // Placement
 def placement(): Unit =
   @stableNull val a: String | Null = null // error

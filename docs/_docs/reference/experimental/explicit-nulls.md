@@ -496,7 +496,9 @@ def test(a: A): String =
 ```
 
 Fields are tracked when they are accessed through a stable prefix (such as `this` or a `val`).
-Local variables can be annotated as well:
+Local variables can be annotated as well. Unlike other local mutable variables, they are still
+tracked when they are assigned in closures, and facts about them can be used in closures and
+nested methods:
 
 ```scala
 @stableNull var x: String | Null = null
@@ -506,6 +508,10 @@ if x != null then
   val f = () => x.length // ok: x stays non-null, even inside the closure
   f()
 ```
+
+A fact can only be used in code that runs after it is established: a closure created before
+the null check, or a local method that could be called before it (for instance, through a
+reference that precedes its definition), does not know that the variable is non-null.
 
 The following rules apply to `@stableNull`:
 

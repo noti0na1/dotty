@@ -98,3 +98,31 @@ def lazyInit(): String =
     if x == null then x = "y"
     x
   y
+
+def localCheckInClosure(): () => Int =
+  @stableNull var x: String | Null = null
+  val f = () => if x != null then x.length else 0 // the check is in the closure
+  x = "a"
+  f
+
+def localNestedClosures(): () => () => Int =
+  @stableNull var x: String | Null = null
+  if x == null then x = "a"
+  () => () => x.length
+
+def localForwardRefAfterCheck(): Int =
+  @stableNull var x: String | Null = null
+  if x == null then x = "a"
+  g()
+  def f(): Int = x.length // ok: g is only referred to after the check
+  def g(): Int = f()
+  0
+
+def localTry(): Int =
+  @stableNull var x: String | Null = null
+  if x == null then x = "a"
+  try
+    x = "b"
+    x.length
+  catch case _: Exception => x.length // not retracted by the assignment in the try block
+  finally x.length
