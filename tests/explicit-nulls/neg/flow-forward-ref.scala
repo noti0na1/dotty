@@ -56,4 +56,26 @@ class Foo {
     def y = z
     def z = x.length // error: x: String|Null inferred
   }
+
+  // y is not referred before its definition, but z is, and z calls y.
+  // Hence, y could be executed before the fact "x != null" is established.
+  def test6(): Unit = {
+    val x: String|Null = ???
+    z
+    if (x == null) return ()
+    def y: Int = x.length // error: x: String|Null inferred
+    def z: Int = y
+  }
+
+  // Same as test6, with a lazy val and a local class.
+  def test7(): Unit = {
+    val x: String|Null = ???
+    z
+    new C
+    if (x == null) return ()
+    lazy val y: Int = x.length // error: x: String|Null inferred
+    def w: Int = x.length // error: x: String|Null inferred
+    lazy val z: Int = y
+    class C { w }
+  }
 }

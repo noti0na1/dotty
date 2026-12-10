@@ -4216,8 +4216,35 @@ class Typer(@constructorOnly nestingLevel: Int = 0) extends Namer
   def typedStats(stats: List[untpd.Tree], exprOwner: Symbol)(using Context): (List[Tree], Context) = {
     val buf = new mutable.ListBuffer[Tree]
     var enumContexts: SimpleIdentityMap[Symbol, Context] = SimpleIdentityMap.empty
-    val initialNotNullInfos = ctx.notNullInfos
       // A map from `enum` symbols to the contexts enclosing their definitions
+    val initialNotNullInfos = ctx.notNullInfos
+
+    /** Local definitions that were referenced before their definition (and might therefore
+     *  have been executed) before a statement that established not-null facts in this block.
+     */
+    var calledBeforeFacts: Set[Symbol] = Set.empty
+
+    /** The symbols of the definitions in `stats` that have already been completed, which
+     *  means that they were referenced before their definition.
+     */
+    def forwardReferenced(stats: List[untpd.Tree]): List[Symbol] = stats.flatMap:
+      case mdef: untpd.DefTree =>
+        mdef.getAttachment(ExpandedTree) match
+          case Some(xtree) => forwardReferenced(xtree :: Nil)
+          case None => mdef.getAttachment(SymOfTree) match
+            case Some(sym) if !sym.infoOrCompleter.isInstanceOf[Namer#Completer] => sym :: Nil
+            case _ => Nil
+      case Thicket(stats) => forwardReferenced(stats)
+      case _ => Nil
+
+    /** Can the not-null facts established by the preceding statements of this block be used
+     *  in a definition that is followed by `rest`? This is not the case if a definition in
+     *  `rest` was referenced before these facts were established: since it could call the
+     *  definition, the definition could be executed before the facts hold.
+     */
+    def canUseFactsBefore(rest: List[untpd.Tree]): Boolean =
+      calledBeforeFacts.isEmpty || !forwardReferenced(rest).exists(calledBeforeFacts.contains)
+
     @tailrec def traverse(stats: List[untpd.Tree])(using Context): (List[Tree], Context) = stats match {
       case (imp: untpd.Import) :: rest =>
         val imp1 = typed(imp)
@@ -4228,7 +4255,8 @@ class Typer(@constructorOnly nestingLevel: Int = 0) extends Namer
           case Some(xtree) =>
             traverse(xtree :: rest)
           case none =>
-            val newCtx = if (ctx.owner.isTerm && adaptCreationContext(mdef)) ctx
+            val newCtx =
+              if ctx.owner.isTerm && canUseFactsBefore(rest) && adaptCreationContext(mdef) then ctx
               else ctx.withNotNullInfos(initialNotNullInfos)
             typed(mdef)(using newCtx) match {
               case mdef1: DefDef
@@ -4261,7 +4289,10 @@ class Typer(@constructorOnly nestingLevel: Int = 0) extends Namer
         if !Linter.warnOnInterestingResultInStatement(stat1) then
           checkStatementPurity(stat1)(stat, exprOwner, isUnitExpr = false)
         buf += stat1
-        traverse(rest)(using stat1.nullableContext)
+        val nextCtx = stat1.nullableContext
+        if nextCtx.notNullInfos ne ctx.notNullInfos then
+          calledBeforeFacts ++= forwardReferenced(rest)
+        traverse(rest)(using nextCtx)
       case nil =>
         (buf.toList, ctx)
     }
